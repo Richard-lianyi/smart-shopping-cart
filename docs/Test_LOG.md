@@ -147,3 +147,95 @@ RSSI is affected by body blocking, device direction, room reflection, and BLE si
 ### Next Step
 
 Create a separate `motor_test.ino` file to test motor movement before combining BLE detection with motor control.
+
+## Test 4 - L293D Motor Test
+
+Date: 2026-06-25
+
+### Goal
+
+Test whether Arduino Uno can control TT motors through the L293D motor driver.
+
+### Setup
+
+- Controller: Arduino Uno R3
+- Motor driver: L293D
+- Motors: TT DC motors
+- Motor power: external battery power
+- Control pins:
+  - ENA: D9
+  - IN1: D8
+  - IN2: D7
+  - IN3: D6
+  - IN4: D5
+  - ENB: D3
+
+### Issue Found
+
+During the first test, the motors made a sound but did not rotate.
+
+### Debugging
+
+The TT motor was tested directly with the battery and it was able to rotate, so the motor and battery were confirmed to be working.
+
+The issue was found to be missing common ground between the Arduino, L293D, and external motor power supply.
+
+### Fix
+
+Connected all grounds together:
+
+- Arduino GND
+- L293D GND
+- External battery negative terminal
+
+### Result
+
+After connecting common ground, the TT motors successfully rotated through the L293D driver.
+
+### Observation
+
+Common ground is required when Arduino control signals and external motor power are used together. Without common ground, the L293D cannot correctly interpret the Arduino control signals.
+
+### Next Step
+
+Test forward, backward, stop, left turn, and right turn actions with two TT motors.
+
+## Test 5 - ESP32 to Arduino UART Command Test
+
+Date: 2026-06-25
+
+### Goal
+
+Test whether the ESP32-C3 can send movement commands to the Arduino Uno through UART communication.
+
+### Setup
+
+- ESP32-C3 TX0 connected to Arduino Uno D2
+- ESP32-C3 GND connected to Arduino Uno GND
+- Arduino Uno used SoftwareSerial on D2 as RX
+- Commands:
+  - F: Forward
+  - S: Stop
+  - B: Backward
+  - L: Turn Left
+  - R: Turn Right
+
+### Issue Found
+
+Some invalid characters were received by the Arduino, such as `K` and unreadable symbols.
+
+### Fix
+
+The Arduino receiver code was updated to only accept valid movement commands: `F`, `S`, `B`, `L`, and `R`. Invalid characters were ignored.
+
+### Result
+
+The ESP32-C3 successfully sent movement commands to the Arduino Uno. The Arduino received valid commands and controlled the TT motors through the L293D driver.
+
+### Observation
+
+Filtering invalid serial characters improved reliability. The motor action duration and motor speed were adjusted to make the movement easier to observe.
+
+### Next Step
+
+Integrate BLE RSSI zone classification with UART command sending so that the ESP32-C3 can control the Arduino based on target distance.
