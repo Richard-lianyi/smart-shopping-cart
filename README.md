@@ -1,120 +1,62 @@
-# Smart Shopping Cart 智能购物车
+# Smart Shopping Cart
 
-A Smart Shopping Cart prototype project focused on BLE-based device detection and future hardware-software integration.
+A prototype cart that follows a Bluetooth beacon. An ESP32-C3 estimates how far away the beacon is from its signal strength, and an Arduino Uno drives the motors.
 
-本项目是一个智能购物车原型项目，当前重点是通过 BLE Bluetooth Low Energy 实现设备扫描与信号强度检测，并为后续的购物车状态检测、传感器集成和智能结算功能打下基础。
+> 智能购物车原型：ESP32-C3 通过蓝牙信号强度判断与蓝牙信标的距离，Arduino Uno 控制电机。目前两部分已分别测试通过，下一步是把它们连起来。
 
----
+**Status:** in progress. Distance sensing and motor control each work on the bench. They are not yet connected into a following cart.
 
-## Project Overview 项目简介
+## How it works
 
-The Smart Shopping Cart project aims to build a shopping cart system that can collect status data, communicate with nearby devices, and support future functions such as item tracking, automatic checkout, and smart shopping assistance.
-
-智能购物车项目的目标是开发一个能够获取购物车状态、与附近设备通信，并支持商品追踪、自动结算和购物辅助等功能的原型系统。
-
----
-
-## Current Progress 当前进展
-
-The current version includes an Arduino BLE scanner firmware.
-
-目前版本包含一个 Arduino BLE 扫描程序，用于检测指定 BLE UUID 的目标设备，并读取其 RSSI 信号强度。
-
-Current firmware function:
-
-- Scans for BLE devices with a target UUID
-- Filters devices by service UUID
-- Finds the strongest RSSI value in each scan cycle
-- Prints the target device MAC address and RSSI value to the Serial Monitor
-
----
-
-## Repository Structure 项目结构
-
-```text
-smart-shopping-cart/
-├── README.md
-├── LICENSE
-├── .gitignore
-└── firmware/
-    └── ble_scanner/
-        └── ble_scanner.ino
+```mermaid
+flowchart LR
+  B[BLE beacon] -.->|signal strength| E
+  subgraph E[ESP32-C3]
+    direction TB
+    S[Scan, keep strongest<br/>matching beacon] --> F[Smooth the reading] --> Z[Zone: too close /<br/>good / too far]
+  end
+  E -->|"UART: F B L R S"| A[Arduino Uno]
+  A --> D[L293D driver] --> M[2 TT motors]
 ```
 
----
+Turning the zones into motor commands is the next step. For now the ESP32 sends a fixed test sequence.
 
-## Firmware 固件说明
+## What works so far
 
-The Arduino firmware is located in:
+| Part | Firmware | Result |
+| --- | --- | --- |
+| Beacon scan | [`ble_scanner`](firmware/ble_scanner/ble_scanner.ino) | Finds the strongest device advertising the target service UUID in each 3-second scan |
+| Distance zones | [`ble_rssi_filter`](firmware/ble_rssi_filter/ble_rssi_filter.ino) | Smooths the signal and sorts it into three distance zones |
+| Motor driver | [`Motor_test`](firmware/Motor_test/Motor_test.ino) | Drives two motors through an L293D |
+| Command link | [`esp32_command_sender_tx0`](firmware/esp32_command_sender_tx0/esp32_command_sender_tx0.ino), [`arduino_motor_receiver`](firmware/arduino_motor_receiver/arduino_motor_receiver.ino) | ESP32 sends movement commands and the Arduino carries them out |
 
-```text
-firmware/ble_scanner/ble_scanner.ino
-```
+## What testing showed
 
-### BLE Scanner
+- **Raw signal strength is too noisy to steer by.** It swung from −39 to −76 dBm within one test. An exponential filter (α = 0.2) turned a 25 dB jump into about 4 dB.
+- **Zones are more honest than distances.** Bodies, orientation and reflections all shift the signal, so the cart uses three zones instead of a distance in centimetres.
+- **The motors hummed but would not turn** until the Arduino, driver and battery shared a common ground.
+- **The serial link picked up stray characters.** The receiver now ignores anything that is not one of the five commands.
 
-The BLE scanner searches for devices using the following target UUID:
+Setup, serial output and next steps for each test are in the [test log](docs/Test_LOG.md).
 
-```text
-0000fdaa-0000-1000-8000-00805f9b34fb
-```
+## Try it
 
-During each scan cycle, the firmware records the target device with the strongest RSSI value.
+Open a sketch from [`firmware/`](firmware) in the Arduino IDE and upload it to the matching board.
 
-Example Serial Monitor output:
+| Sketch | Board | Serial Monitor |
+| --- | --- | --- |
+| `ble_scanner`, `ble_rssi_filter` | ESP32-C3 | 115200 baud |
+| `esp32_command_sender_tx0` | ESP32-C3 | — (TX0 carries the commands, 9600 baud) |
+| `arduino_motor_receiver`, `Motor_test` | Arduino Uno | 9600 baud |
 
-```text
-===== SmartCart Strongest RSSI Scanner Start =====
-Best target | MAC: 40:1b:7c:4f:64:92 | RSSI: -36
-Target not found
-```
+The two Arduino sketches use different pins for the second motor, so check the pin list at the top of each before wiring. For the command link, connect ESP32 TX0 to Arduino D2 and join the grounds. The beacon's service UUID is set by `targetUUID` at the top of each BLE sketch.
 
-RSSI values closer to 0 usually indicate a stronger signal.
+## Next steps
 
-For example:
-
-```text
--36 dBm = stronger signal
--93 dBm = weaker signal
-```
-
----
-
-## Technologies 技术方向
-
-- Arduino development
-- ESP32 BLE communication
-- Embedded systems
-- Bluetooth Low Energy scanning
-- Sensor-based cart status detection
-- Hardware-software integration
-
----
-
-## Planned Features 计划功能
-
-- BLE-based cart or device detection
-- RSSI-based distance/signal estimation
-- Sensor-based cart status monitoring
-- Item tracking
-- Hardware prototype testing
-- Future web or mobile interface
-- Future automatic checkout support
-
----
-
-## Future Work 后续计划
-
-- Organize additional Arduino firmware tests
-- Add BLE testing records
-- Add hardware wiring diagrams
-- Add sensor testing code
-- Add system architecture documentation
-- Add prototype photos or demo video
-- Integrate item detection or cart status sensors
-
----
+- [ ] Send motor commands from the distance zones
+- [ ] Add a wiring diagram and prototype photos
+- [ ] Explore item detection and cart status sensors
 
 ## Author
 
-Richard Lianyi Chen
+Richard Lianyi Chen · [MIT License](LICENSE)
